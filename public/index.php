@@ -350,7 +350,14 @@ input,textarea,select{width:100%;background:#10131a;color:var(--text);border:1px
 </style>
 </head>
 <body>
-<header><h1>LLMBAN</h1><span class="muted">simple LLM kanban</span><a href="<?= BASE ?>/">Board</a><a href="<?= BASE ?>/api/cards<?= ($activeProject === null ? '' : '?project=' . h($activeProject === '' ? 'unassigned' : $activeProject)) ?>">api/cards</a><a href="<?= board_url($activeProject, ['settings' => '1']) ?>">Settings</a><nav class="project-filter"><a class="project-pill <?= $activeProject === null ? 'active' : '' ?>" href="<?= board_url(null) ?>">All</a><?php foreach ($projects as $projectRow): $project = (string)$projectRow['project']; $projectParam = $project === '' ? 'unassigned' : $project; $projectLabel = $project === '' ? 'Unassigned' : $project; ?><a class="project-pill <?= $activeProject === $project ? 'active' : '' ?>" href="<?= board_url($project) ?>"><?= h($projectLabel) ?> · <?= (int)$projectRow['count'] ?></a><?php endforeach; ?></nav></header>
+<header><h1>LLMBAN</h1><span class="muted">simple LLM kanban</span><a href="<?= BASE ?>/">Board</a><a href="<?= BASE ?>/api/cards<?= ($activeProject === null ? '' : '?project=' . h($activeProject === '' ? 'unassigned' : $activeProject)) ?>">api/cards</a><a href="<?= board_url($activeProject, ['settings' => '1']) ?>">Settings</a><nav class="project-filter"><a class="project-pill <?= $activeProject === null ? 'active' : '' ?>" href="<?= board_url(null) ?>">All</a><?php foreach ($projects as $projectRow): $project = (string)$projectRow['project']; $projectParam = $project === '' ? 'unassigned' : $project; $projectLabel = $project === '' ? 'Unassigned' : $project; ?><a class="project-pill <?= $activeProject === $project ? 'active' : '' ?>" href="<?= board_url($project) ?>"><?= h($projectLabel) ?> · <?= (int)$projectRow['count'] ?></a><?php endforeach; ?></nav>
+<form method="GET">
+    <input type="search" name="q" value="<?= htmlspecialchars($searchQuery ?? '') ?>">
+    <?php if ($activeProject !== null): ?>
+        <input type="hidden" name="project" value="<?= htmlspecialchars($activeProject) ?>">
+    <?php endif; ?>
+</form>
+</header>
 
 <?php if ($showSettings): ?>
 <div class="modal-overlay" onclick="location.href='<?= board_url($activeProject) ?>'"></div>
