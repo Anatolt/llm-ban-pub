@@ -32,6 +32,7 @@ function db(): PDO {
     if ($pdo) return $pdo;
     $pdo = new PDO('sqlite:' . DB_PATH);
     $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+    $pdo->sqliteCreateFunction('lower_u', fn($s) => $s === null ? null : mb_strtolower($s, 'UTF-8'), 1);
     $pdo->exec('PRAGMA busy_timeout=30000');
     $pdo->exec('PRAGMA journal_mode=WAL');
     $pdo->exec(file_get_contents(dirname(__DIR__) . '/migrations/001_board.sql'));
@@ -158,13 +159,32 @@ function migrate_project_column(PDO $pdo): void {
     }
 }
 
-function load_cards(?string $project = null): array {
-    if ($project === null) {
-        $stmt = db()->query('SELECT * FROM cards ORDER BY position ASC, id ASC');
-    } else {
-        $stmt = db()->prepare('SELECT * FROM cards WHERE project=? ORDER BY position ASC, id ASC');
-        $stmt->execute([$project]);
+function load_cards(?string $project = null, ?string $search = null): array {
+    $where = [];
+    $params = [];
+
+    if ($project !== null) {
+        $where[] = 'project=?';
+        $params[] = $project;
     }
+
+    $search = trim((string)$search);
+    if ($search !== '') {
+        $needle = strtr(mb_strtolower($search, 'UTF-8'), ['\\' => '\\\\', '%' => '\\%', '_' => '\\_']);
+        $where[] = "(lower_u(title) LIKE ? ESCAPE '\\' OR lower_u(description) LIKE ? ESCAPE '\\')";
+        $like = '%' . $needle . '%';
+        $params[] = $like;
+        $params[] = $like;
+    }
+
+    $query = 'SELECT * FROM cards';
+    if ($where) {
+        $query .= ' WHERE ' . implode(' AND ', $where);
+    }
+    $query .= ' ORDER BY position ASC, id ASC';
+
+    $stmt = db()->prepare($query);
+    $stmt->execute($params);
     return $stmt->fetchAll(PDO::FETCH_ASSOC);
 }
 
@@ -299,7 +319,8 @@ api_response($columns);
 handle_post($columns);
 $activeProject = project_filter_from_request();
 $projects = load_projects();
-$cards = load_cards($activeProject);
+$searchQuery = is_string($_GET['q'] ?? null) ? mb_substr(trim($_GET['q']), 0, 200, 'UTF-8') : null;
+$cards = load_cards($activeProject, $searchQuery);
 $byColumn = array_fill_keys($columns, []);
 foreach ($cards as $card) $byColumn[$card['column_name']][] = $card;
 $editId = isset($_GET['edit']) ? (int)$_GET['edit'] : 0;
@@ -330,7 +351,14 @@ input,textarea,select{width:100%;background:#10131a;color:var(--text);border:1px
 </style>
 </head>
 <body>
-<header><h1>LLMBAN</h1><span class="muted">simple LLM kanban</span><a href="<?= BASE ?>/">Board</a><a href="<?= BASE ?>/api/cards<?= ($activeProject === null ? '' : '?project=' . h($activeProject === '' ? 'unassigned' : $activeProject)) ?>">api/cards</a><a href="<?= board_url($activeProject, ['settings' => '1']) ?>">Settings</a><nav class="project-filter"><a class="project-pill <?= $activeProject === null ? 'active' : '' ?>" href="<?= board_url(null) ?>">All</a><?php foreach ($projects as $projectRow): $project = (string)$projectRow['project']; $projectParam = $project === '' ? 'unassigned' : $project; $projectLabel = $project === '' ? 'Unassigned' : $project; ?><a class="project-pill <?= $activeProject === $project ? 'active' : '' ?>" href="<?= board_url($project) ?>"><?= h($projectLabel) ?> · <?= (int)$projectRow['count'] ?></a><?php endforeach; ?></nav></header>
+<header><h1>LLMBAN</h1><span class="muted">simple LLM kanban</span><a href="<?= BASE ?>/">Board</a><a href="<?= BASE ?>/api/cards<?= ($activeProject === null ? '' : '?project=' . h($activeProject === '' ? 'unassigned' : $activeProject)) ?>">api/cards</a><a href="<?= board_url($activeProject, ['settings' => '1']) ?>">Settings</a><nav class="project-filter"><a class="project-pill <?= $activeProject === null ? 'active' : '' ?>" href="<?= board_url(null) ?>">All</a><?php foreach ($projects as $projectRow): $project = (string)$projectRow['project']; $projectParam = $project === '' ? 'unassigned' : $project; $projectLabel = $project === '' ? 'Unassigned' : $project; ?><a class="project-pill <?= $activeProject === $project ? 'active' : '' ?>" href="<?= board_url($project) ?>"><?= h($projectLabel) ?> · <?= (int)$projectRow['count'] ?></a><?php endforeach; ?></nav>
+<form method="GET">
+    <input type="search" name="q" value="<?= h($searchQuery ?? '') ?>">
+    <?php if ($activeProject !== null): ?>
+        <input type="hidden" name="project" value="<?= h($activeProject === '' ? 'unassigned' : $activeProject) ?>">
+    <?php endif; ?>
+</form>
+</header>
 
 <?php if ($showSettings): ?>
 <div class="modal-overlay" onclick="location.href='<?= board_url($activeProject) ?>'"></div>
