@@ -170,8 +170,9 @@ function load_cards(?string $project = null, ?string $search = null): array {
 
     $search = trim((string)$search);
     if ($search !== '') {
-        $where[] = '(lower_u(title) LIKE ? OR lower_u(description) LIKE ?)';
-        $like = '%' . mb_strtolower($search, 'UTF-8') . '%';
+        $needle = strtr(mb_strtolower($search, 'UTF-8'), ['\\' => '\\\\', '%' => '\\%', '_' => '\\_']);
+        $where[] = "(lower_u(title) LIKE ? ESCAPE '\\' OR lower_u(description) LIKE ? ESCAPE '\\')";
+        $like = '%' . $needle . '%';
         $params[] = $like;
         $params[] = $like;
     }
@@ -318,7 +319,7 @@ api_response($columns);
 handle_post($columns);
 $activeProject = project_filter_from_request();
 $projects = load_projects();
-$searchQuery = isset($_GET['q']) ? $_GET['q'] : null;
+$searchQuery = is_string($_GET['q'] ?? null) ? mb_substr(trim($_GET['q']), 0, 200, 'UTF-8') : null;
 $cards = load_cards($activeProject, $searchQuery);
 $byColumn = array_fill_keys($columns, []);
 foreach ($cards as $card) $byColumn[$card['column_name']][] = $card;
@@ -352,9 +353,9 @@ input,textarea,select{width:100%;background:#10131a;color:var(--text);border:1px
 <body>
 <header><h1>LLMBAN</h1><span class="muted">simple LLM kanban</span><a href="<?= BASE ?>/">Board</a><a href="<?= BASE ?>/api/cards<?= ($activeProject === null ? '' : '?project=' . h($activeProject === '' ? 'unassigned' : $activeProject)) ?>">api/cards</a><a href="<?= board_url($activeProject, ['settings' => '1']) ?>">Settings</a><nav class="project-filter"><a class="project-pill <?= $activeProject === null ? 'active' : '' ?>" href="<?= board_url(null) ?>">All</a><?php foreach ($projects as $projectRow): $project = (string)$projectRow['project']; $projectParam = $project === '' ? 'unassigned' : $project; $projectLabel = $project === '' ? 'Unassigned' : $project; ?><a class="project-pill <?= $activeProject === $project ? 'active' : '' ?>" href="<?= board_url($project) ?>"><?= h($projectLabel) ?> · <?= (int)$projectRow['count'] ?></a><?php endforeach; ?></nav>
 <form method="GET">
-    <input type="search" name="q" value="<?= htmlspecialchars($searchQuery ?? '') ?>">
+    <input type="search" name="q" value="<?= h($searchQuery ?? '') ?>">
     <?php if ($activeProject !== null): ?>
-        <input type="hidden" name="project" value="<?= htmlspecialchars($activeProject) ?>">
+        <input type="hidden" name="project" value="<?= h($activeProject === '' ? 'unassigned' : $activeProject) ?>">
     <?php endif; ?>
 </form>
 </header>
