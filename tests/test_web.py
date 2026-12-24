@@ -257,5 +257,49 @@ class WebTests(unittest.TestCase):
             pass
         self.assertEqual(self.titles('order-edit', 'llm doing'), ['e-first renamed', 'e-second', 'e-moved'])
 
+    def test_search_matches_unicode_case_insensitively(self):
+        token = self.token()
+        a = self.create(token, 'Настройка ПОИСКА', 'man test', 'check-test');
+        b = self.create(token, 'new task', 'man test', 'check-test');
+        query = urllib.parse.urlencode({'q': 'поиска'})
+        with self.request(path=f'/?{query}') as r:
+            html = r.read().decode()
+            self.assertIn(f'data-card-id="{a}"', html)
+            self.assertNotIn(f'data-card-id="{b}"', html)
+        query = urllib.parse.urlencode({'q': 'task'})
+        with self.request(path=f'/?{query}') as r:
+            html = r.read().decode()
+            self.assertIn(f'data-card-id="{b}"', html)
+            self.assertNotIn(f'data-card-id="{a}"', html)
+
+    def test_search_matches_like_special_characters_literally(self):
+        token = self.token()
+        cases = [
+            ('50%', 'Готово на 50%', 'Готово на 50 баллов'),
+            ('build_id', 'Check CI variable build_id', 'Check CI variable build-id'),
+            (r'docs\index', r'Open the docs\index file', 'Open the docsindex file'),
+        ]
+        for term, matching_title, other_title  in cases:
+            with self.subTest(term=term):
+                matching_id = self.create(token, matching_title, 'man test', 'search-literals')
+                other_id = self.create(token, other_title, 'man test', 'search-literals')
+                query = urllib.parse.urlencode({'q': term})
+                with self.request(f'/?{query}') as response:
+                    html = response.read().decode()
+                self.assertIn(f'data-card-id="{matching_id}"', html)
+                self.assertNotIn(f'data-card-id="{other_id}"', html)
+
+    def test_search_matches_query_within_selected_project(self):
+        token = self.token()
+        first = self.create(token, 'First task',  'man test', 'search-combined')
+        second = self.create(token, 'Second task',  'man test', 'search-exclude')
+        release = self.create(token, 'Release notes',  'man test', 'search-combined')
+        query = urllib.parse.urlencode({'q': 'task', 'project': 'search-combined'})
+        with self.request(f'/?{query}') as r:
+            html = r.read().decode()
+            self.assertIn(f'data-card-id="{first}"', html)
+            self.assertNotIn(f'data-card-id="{second}"', html)
+            self.assertNotIn(f'data-card-id="{release}"', html)
+
 if __name__ == '__main__':
     unittest.main()

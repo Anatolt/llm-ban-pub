@@ -30,9 +30,16 @@ $llmCompactColumns = [
 function db(): PDO {
     static $pdo = null;
     if ($pdo) return $pdo;
-    $pdo = new PDO('sqlite:' . DB_PATH);
-    $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-    $pdo->sqliteCreateFunction('lower_u', fn($s) => $s === null ? null : mb_strtolower($s, 'UTF-8'), 1);
+    $dsn = 'sqlite:' . DB_PATH;
+    $options = [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION];
+    $lowercase = fn($s) => $s === null ? null : mb_strtolower($s, 'UTF-8');
+    if (class_exists(Pdo\Sqlite::class, false)) {
+        $pdo = new Pdo\Sqlite($dsn, options: $options);
+        $pdo->createFunction('lower_u', $lowercase, 1);
+    } else {
+        $pdo = new PDO($dsn, options: $options);
+        $pdo->sqliteCreateFunction('lower_u', $lowercase, 1);
+    }
     $pdo->exec('PRAGMA busy_timeout=30000');
     $pdo->exec('PRAGMA journal_mode=WAL');
     $pdo->exec(file_get_contents(dirname(__DIR__) . '/migrations/001_board.sql'));

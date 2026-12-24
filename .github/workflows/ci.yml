@@ -13,8 +13,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - name: Install PHP SQLite
-        run: sudo apt-get update && sudo apt-get install -y php-cli php-sqlite3
+      - name: Install PHP and required extensions
+        run: sudo apt-get update && sudo apt-get install -y php-cli php-sqlite3 php-mbstring
       - name: Unit and HTTP integration tests
         run: python3 -m unittest discover -s tests -v
       - name: PHP lint
