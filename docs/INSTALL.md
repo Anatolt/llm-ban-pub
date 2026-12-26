@@ -61,9 +61,14 @@ the environment variable without matching routing rules.
 
 ## Native Linux/macOS
 
-Requires PHP 8.2+ with PDO SQLite/session, Python 3.11+, and Node 22.19+ only when
-using Pi. No pip install is needed. Windows users should use Docker or WSL2;
-the worker requires POSIX process groups and file locks.
+Requires PHP 8.2+ with the `pdo_sqlite`, `session`, and `mbstring` extensions,
+and Python 3.11+. The `mbstring` extension is required for Unicode search.
+Node 22.19+ is required only when using Pi. No pip install is needed. Windows
+users should use Docker or WSL2 because the worker requires POSIX process groups
+and file locks.
+
+The board registers its Unicode search function through `Pdo\Sqlite` on PHP
+8.4 and later. On PHP 8.2 and 8.3 it uses the PDO SQLite driver method.
 
 ```sh
 python3 scripts/configure.py --native

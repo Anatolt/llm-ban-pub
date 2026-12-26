@@ -7,7 +7,8 @@ Please discuss changes to task execution permissions or schema before coding.
 
 ## Local checks
 
-Requires Python 3.11+ and PHP 8.2+ with PDO SQLite. There are no pip dependencies.
+Requires Python 3.11+ and PHP 8.2+ with `pdo_sqlite` and `mbstring`. There are no
+pip dependencies.
 
 ```sh
 python3 -m unittest discover -s tests -v
